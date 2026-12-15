@@ -44,6 +44,8 @@ Thumbs.db
 vitest.config.*.timestamp*
 
 /.reports
+.reports
+.vitest
 .angular
 
 __screenshots__/

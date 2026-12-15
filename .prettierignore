@@ -5,5 +5,7 @@
 /.nx/workspace-data
 /.angular
 .angular
+.reports
+.vitest
 
 .nx/self-healing

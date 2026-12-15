@@ -1,12 +1,14 @@
-import { defineConfig } from 'vitest/config';
 import * as path from 'node:path';
+
+import { defineConfig } from 'vitest/config';
 
 const project = 'libs/http-params-processor-value-from-moment';
 const reportPath = `../../.reports/${project}/`;
 
 export default defineConfig(() => ({
-  root: __dirname,
-  cacheDir: '../../node_modules/.vite/libs/http-params-processor-value-from-moment',
+  root: import.meta.dirname,
+  cacheDir:
+    '../../node_modules/.vite/libs/http-params-processor-value-from-moment',
   test: {
     name: '@adaskothebeast/http-params-processor-value-from-moment',
     watch: false,
@@ -15,7 +17,7 @@ export default defineConfig(() => ({
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     reporters: [
       'default',
-      ['html', { outputFile: `${reportPath}html/index.html` }],
+      ['html', { outputDir: `${reportPath}html` }],
       ['junit', { outputFile: `${reportPath}test-report.junit.xml` }],
       [
         'vitest-sonar-reporter',
@@ -34,6 +36,6 @@ export default defineConfig(() => ({
       reporter: ['lcov', 'cobertura', 'html', 'text-summary'],
       all: true,
     },
-    cacheDir: '../../node_modules/.vitest'
-  }
+    cacheDir: '../../node_modules/.vitest',
+  },
 }));

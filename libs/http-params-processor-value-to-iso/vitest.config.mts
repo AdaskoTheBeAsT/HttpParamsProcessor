@@ -1,11 +1,12 @@
-import { defineConfig } from 'vitest/config';
 import * as path from 'node:path';
+
+import { defineConfig } from 'vitest/config';
 
 const project = 'libs/http-params-processor-value-to-iso';
 const reportPath = `../../.reports/${project}/`;
 
 export default defineConfig(() => ({
-  root: __dirname,
+  root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/libs/http-params-processor-value-to-iso',
   test: {
     name: '@adaskothebeast/http-params-processor-value-to-iso',
@@ -15,7 +16,7 @@ export default defineConfig(() => ({
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     reporters: [
       'default',
-      ['html', { outputFile: `${reportPath}html/index.html` }],
+      ['html', { outputDir: `${reportPath}html` }],
       ['junit', { outputFile: `${reportPath}test-report.junit.xml` }],
       [
         'vitest-sonar-reporter',
@@ -34,6 +35,6 @@ export default defineConfig(() => ({
       reporter: ['lcov', 'cobertura', 'html', 'text-summary'],
       all: true,
     },
-    cacheDir: '../../node_modules/.vitest'
-  }
+    cacheDir: '../../node_modules/.vitest',
+  },
 }));

@@ -25,10 +25,13 @@
     },
     "build": {
       "executor": "nx:run-commands",
+      "dependsOn": [
+        "^build",
+        "bundle"
+      ],
       "options": {
         "parallel": false,
         "commands": [
-          "nx run http-params-processor-react-swr:bundle",
           "tsc -p libs/http-params-processor-react-swr/tsconfig.lib.json",
           "node tools/emit-package-json.mjs libs/http-params-processor-react-swr"
         ]
