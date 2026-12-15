@@ -1,6 +1,22 @@
+import { ValueConverter } from '@adaskothebeast/http-params-processor-core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpParamsProcessorService } from './http-params-processor.service';
+
+class Money {
+  constructor(public readonly amount: string) {}
+}
+
+const moneyConverter = new ValueConverter<Money, string>(
+  {
+    normalizeValue: (value) => value.amount,
+    canHandle: (value): value is Money => value instanceof Money,
+  },
+  {
+    serializeValue: (value) => value,
+    canHandle: (value): value is string => typeof value === 'string',
+  },
+);
 
 describe('HttpParamsProcessorService', () => {
   let service: HttpParamsProcessorService;
@@ -194,5 +210,65 @@ describe('HttpParamsProcessorService', () => {
     expect(() => service.process('p', arr)).toThrow(
       'Circular reference detected at key: p[2]',
     );
+  });
+
+  it('should convert non-plain class instances before traversing them', () => {
+    const httpParams = service.process(
+      'p',
+      { price: new Money('12.50') },
+      { valueConverters: [moneyConverter] },
+    );
+
+    expect(httpParams.toString()).toBe('p.price=12.50');
+  });
+
+  it('should traverse class instances when no converter handles them', () => {
+    const httpParams = service.process('p', { price: new Money('12.50') });
+
+    expect(httpParams.toString()).toBe('p.price.amount=12.50');
+  });
+
+  it('should fall back to String for Date when no value converters are configured', () => {
+    const date = new Date(Date.UTC(2021, 5, 4, 10, 31, 0));
+    const httpParams = service.process(
+      'p',
+      { a: date },
+      { valueConverters: [] },
+    );
+
+    expect(httpParams.get('p.a')).toBe(String(date));
+  });
+
+  it('should use keyFormatter.transformComplexObject when it returns HttpParams', () => {
+    const httpParams = service.process(
+      'p',
+      { a: 1 },
+      {
+        keyFormatter: {
+          formatObjectKey: (prefix, prop) => `${prefix}.${prop}`,
+          formatArrayKey: (prefix, idx) => `${prefix}[${idx}]`,
+          transformComplexObject: (params, key, obj) =>
+            params.append(key, JSON.stringify(obj)),
+        },
+      },
+    );
+
+    expect(httpParams.get('p')).toBe('{"a":1}');
+  });
+
+  it('should continue traversal when keyFormatter.transformComplexObject returns null', () => {
+    const httpParams = service.process(
+      'p',
+      { a: 1 },
+      {
+        keyFormatter: {
+          formatObjectKey: (prefix, prop) => `${prefix}.${prop}`,
+          formatArrayKey: (prefix, idx) => `${prefix}[${idx}]`,
+          transformComplexObject: () => null,
+        },
+      },
+    );
+
+    expect(httpParams.toString()).toBe('p.a=1');
   });
 });

@@ -194,7 +194,7 @@ export default defineConfig(() => ({
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     reporters: [
       'default',
-      ['html', { outputFile: \`\${reportPath}html/index.html\` }],
+      ['html', { outputDir: \`\${reportPath}html\` }],
       ['junit', { outputFile: \`\${reportPath}report.junit.xml\` }],
       [
         'vitest-sonar-reporter',

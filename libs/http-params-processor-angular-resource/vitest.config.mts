@@ -12,7 +12,7 @@ export default defineConfig(() => ({
     globals: true,
     reporters: [
       'default',
-      ['html', { outputFile: `${reportPath}html/index.html` }],
+      ['html', { outputDir: `${reportPath}html` }],
       ['junit', { outputFile: `${reportPath}test-report.junit.xml` }],
       [
         'vitest-sonar-reporter',

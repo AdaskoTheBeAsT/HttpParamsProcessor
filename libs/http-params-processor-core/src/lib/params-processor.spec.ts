@@ -123,6 +123,15 @@ describe('ParamsProcessor', () => {
       );
     });
 
+    it('should detect circular references in array', () => {
+      const arr: unknown[] = [1, 2];
+      arr.push(arr);
+
+      expect(() => processor.process('items', arr)).toThrow(
+        'Circular reference detected at key: items[2]',
+      );
+    });
+
     it('should return empty array for null input', () => {
       const result = processor.process('filter', null);
       expect(result).toEqual([]);
@@ -148,9 +157,13 @@ describe('ParamsProcessor', () => {
     });
 
     it('should convert class instances inside arrays', () => {
-      const result = processor.process('prices', [new Money('1'), new Money('2')], {
-        valueConverters: [moneyConverter],
-      });
+      const result = processor.process(
+        'prices',
+        [new Money('1'), new Money('2')],
+        {
+          valueConverters: [moneyConverter],
+        },
+      );
 
       expect(result).toEqual([
         ['prices[0]', '1'],
@@ -183,6 +196,50 @@ describe('ParamsProcessor', () => {
       );
 
       expect(result).toEqual([['filter.user.name', 'John']]);
+    });
+
+    it('should fall back to String for Date when no value converters are configured', () => {
+      const date = new Date('2024-01-01T00:00:00.000Z');
+      const result = processor.process(
+        'filter',
+        { createdAt: date },
+        { valueConverters: [] },
+      );
+
+      expect(result).toEqual([['filter.createdAt', String(date)]]);
+    });
+
+    it('should short-circuit traversal when keyFormatter.transformComplexObject handles the object', () => {
+      const result = processor.process(
+        'filter',
+        { status: 'active' },
+        {
+          keyFormatter: {
+            formatObjectKey: (prefix, prop) => `${prefix}.${prop}`,
+            formatArrayKey: (prefix, idx) => `${prefix}[${idx}]`,
+            transformComplexObject: (params, key, obj) =>
+              params.append(key, JSON.stringify(obj)),
+          },
+        },
+      );
+
+      expect(result).toEqual([['filter', '{"status":"active"}']]);
+    });
+
+    it('should continue traversal when keyFormatter.transformComplexObject returns null', () => {
+      const result = processor.process(
+        'filter',
+        { status: 'active' },
+        {
+          keyFormatter: {
+            formatObjectKey: (prefix, prop) => `${prefix}.${prop}`,
+            formatArrayKey: (prefix, idx) => `${prefix}[${idx}]`,
+            transformComplexObject: () => null,
+          },
+        },
+      );
+
+      expect(result).toEqual([['filter.status', 'active']]);
     });
   });
 

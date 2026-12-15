@@ -1,15 +1,19 @@
-import { defineConfig } from 'vitest/config';
 import * as path from 'node:path';
+
+import { defineConfig } from 'vitest/config';
 
 const project = 'libs/http-params-processor-key-rails';
 const reportPath = `../../.reports/${project}/`;
 
 export default defineConfig(() => ({
-  root: __dirname,
+  root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/libs/http-params-processor-key-rails',
   resolve: {
     alias: {
-      '@adaskothebeast/http-params-processor-core': path.resolve(__dirname, '../http-params-processor-core/src/index.ts'),
+      '@adaskothebeast/http-params-processor-core': path.resolve(
+        import.meta.dirname,
+        '../http-params-processor-core/src/index.ts',
+      ),
     },
   },
   test: {
@@ -20,7 +24,7 @@ export default defineConfig(() => ({
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     reporters: [
       'default',
-      ['html', { outputFile: `${reportPath}html/index.html` }],
+      ['html', { outputDir: `${reportPath}html` }],
       ['junit', { outputFile: `${reportPath}test-report.junit.xml` }],
       [
         'vitest-sonar-reporter',
@@ -39,6 +43,6 @@ export default defineConfig(() => ({
       reporter: ['lcov', 'cobertura', 'html', 'text-summary'],
       all: true,
     },
-    cacheDir: '../../node_modules/.vitest'
-  }
+    cacheDir: '../../node_modules/.vitest',
+  },
 }));

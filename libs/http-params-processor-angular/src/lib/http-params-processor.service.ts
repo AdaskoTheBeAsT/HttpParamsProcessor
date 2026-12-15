@@ -29,12 +29,6 @@ export const HTTP_PARAMS_VALUE_CONVERTERS = new InjectionToken<
 >('HTTP_PARAMS_VALUE_CONVERTERS');
 
 /**
- * Type alias for values that can be processed by the HttpParamsProcessorService.
- */
-type ProcessableValue =
-  Record<string | number | symbol, unknown> | null | unknown | unknown[];
-
-/**
  * Options for processing query parameters.
  */
 export interface HttpParamsProcessorOptions {
@@ -99,7 +93,7 @@ export class HttpParamsProcessorService {
 
   process(
     key: string,
-    obj: ProcessableValue,
+    obj: unknown,
     options?: HttpParamsProcessorOptions,
   ): HttpParams {
     let params = new HttpParams();
@@ -119,7 +113,7 @@ export class HttpParamsProcessorService {
   processWithParams(
     params: HttpParams,
     key: string,
-    obj: ProcessableValue,
+    obj: unknown,
     options?: HttpParamsProcessorOptions,
   ): HttpParams {
     if (params == null) {
@@ -160,7 +154,7 @@ export class HttpParamsProcessorService {
   private processWithParamsInternal(
     params: HttpParams,
     key: string,
-    obj: ProcessableValue,
+    obj: unknown,
     visited: WeakSet<object>,
     keyFormatter: IKeyFormattingStrategy,
     valueConverters: IValueConverter[],
@@ -169,34 +163,32 @@ export class HttpParamsProcessorService {
       return params;
     }
 
-    // Non-plain objects (Date, Decimal, Uint8Array, ...) are offered to the
-    // converters before traversal, otherwise they would be walked as objects.
-    if (typeof obj === 'object' && !isPlainObjectOrArray(obj)) {
-      const converter = valueConverters.find((c) => c.canHandle(obj));
-      if (converter) {
-        return params.append(key, converter.convert(obj));
-      }
+    if (typeof obj !== 'object') {
+      return this.addToHttpParams(params, key, obj, valueConverters);
     }
 
-    if (
-      (Array.isArray(obj) || typeof obj === 'object') &&
-      keyFormatter.transformComplexObject
-    ) {
-      const transformed = keyFormatter.transformComplexObject(
-        params,
-        key,
-        obj as Record<string, unknown> | unknown[],
-      );
-      if (transformed !== null) {
-        return transformed;
-      }
+    const converted = this.tryConvertNonPlainObject(
+      params,
+      key,
+      obj,
+      valueConverters,
+    );
+    if (converted !== null) {
+      return converted;
+    }
+
+    const transformed = this.tryTransformComplexObject(
+      params,
+      key,
+      obj,
+      keyFormatter,
+    );
+    if (transformed !== null) {
+      return transformed;
     }
 
     if (Array.isArray(obj)) {
-      if (visited.has(obj)) {
-        throw new Error(`Circular reference detected at key: ${key}`);
-      }
-      visited.add(obj);
+      this.markVisited(visited, obj, key);
       return this.processArray(
         params,
         key,
@@ -205,25 +197,65 @@ export class HttpParamsProcessorService {
         keyFormatter,
         valueConverters,
       );
-    } else if (
-      typeof obj === 'object' &&
-      Object.prototype.toString.call(obj) !== '[object Date]'
-    ) {
-      if (visited.has(obj)) {
-        throw new Error(`Circular reference detected at key: ${key}`);
-      }
-      visited.add(obj);
-      return this.processObject(
-        params,
-        key,
-        obj as Record<string | number | symbol, unknown> | null,
-        visited,
-        keyFormatter,
-        valueConverters,
-      );
-    } else {
+    }
+
+    if (Object.prototype.toString.call(obj) === '[object Date]') {
       return this.addToHttpParams(params, key, obj, valueConverters);
     }
+
+    this.markVisited(visited, obj, key);
+    return this.processObject(
+      params,
+      key,
+      obj as Record<string, unknown>,
+      visited,
+      keyFormatter,
+      valueConverters,
+    );
+  }
+
+  private tryConvertNonPlainObject(
+    params: HttpParams,
+    key: string,
+    obj: object,
+    valueConverters: IValueConverter[],
+  ): HttpParams | null {
+    // Non-plain objects (Date, Decimal, Uint8Array, ...) are offered to the
+    // converters before traversal, otherwise they would be walked as objects.
+    if (isPlainObjectOrArray(obj)) {
+      return null;
+    }
+
+    const converter = valueConverters.find((c) => c.canHandle(obj));
+    return converter ? params.append(key, converter.convert(obj)) : null;
+  }
+
+  private tryTransformComplexObject(
+    params: HttpParams,
+    key: string,
+    obj: object,
+    keyFormatter: IKeyFormattingStrategy,
+  ): HttpParams | null {
+    if (!keyFormatter.transformComplexObject) {
+      return null;
+    }
+
+    return keyFormatter.transformComplexObject(
+      params,
+      key,
+      obj as Record<string, unknown> | unknown[],
+    );
+  }
+
+  private markVisited(
+    visited: WeakSet<object>,
+    obj: object,
+    key: string,
+  ): void {
+    if (visited.has(obj)) {
+      throw new Error(`Circular reference detected at key: ${key}`);
+    }
+    visited.add(obj);
   }
 
   private addToHttpParams(
@@ -252,7 +284,7 @@ export class HttpParamsProcessorService {
   private processObject(
     params: HttpParams,
     key: string,
-    obj: Record<string, unknown> | null,
+    obj: Record<string, unknown>,
     visited: WeakSet<object>,
     keyFormatter: IKeyFormattingStrategy,
     valueConverters: IValueConverter[],

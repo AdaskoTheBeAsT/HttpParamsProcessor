@@ -237,47 +237,21 @@ export class ParamsProcessor {
       return;
     }
 
-    // Non-plain objects (Date, Decimal, Uint8Array, ...) are offered to the
-    // converters before traversal, otherwise they would be walked as objects.
-    if (typeof obj === 'object' && !isPlainObjectOrArray(obj)) {
-      const converter = valueConverters.find((c) => c.canHandle(obj));
-      if (converter) {
-        entries.push([key, converter.convert(obj)]);
-        return;
-      }
+    if (typeof obj !== 'object') {
+      this.addEntry(entries, key, obj, valueConverters);
+      return;
     }
 
-    // Check if key formatter wants to handle complex object directly
-    if (
-      (Array.isArray(obj) || typeof obj === 'object') &&
-      keyFormatter.transformComplexObject
-    ) {
-      // Create a temporary collector to capture the transform result
-      const collector: ParamsEntry[] = [];
-      const appender = {
-        append(k: string, v: string) {
-          collector.push([k, v]);
-          return this;
-        },
-      };
+    if (this.tryConvertNonPlainObject(entries, key, obj, valueConverters)) {
+      return;
+    }
 
-      const result = keyFormatter.transformComplexObject(
-        appender,
-        key,
-        obj as Record<string, unknown> | unknown[],
-      );
-
-      if (result !== null) {
-        entries.push(...collector);
-        return;
-      }
+    if (this.tryTransformComplexObject(entries, key, obj, keyFormatter)) {
+      return;
     }
 
     if (Array.isArray(obj)) {
-      if (visited.has(obj)) {
-        throw new Error(`Circular reference detected at key: ${key}`);
-      }
-      visited.add(obj);
+      this.markVisited(visited, obj, key);
       this.processArray(
         entries,
         key,
@@ -286,25 +260,88 @@ export class ParamsProcessor {
         keyFormatter,
         valueConverters,
       );
-    } else if (
-      typeof obj === 'object' &&
-      Object.prototype.toString.call(obj) !== '[object Date]'
-    ) {
-      if (visited.has(obj)) {
-        throw new Error(`Circular reference detected at key: ${key}`);
-      }
-      visited.add(obj);
-      this.processObject(
-        entries,
-        key,
-        obj as Record<string, unknown> | null,
-        visited,
-        keyFormatter,
-        valueConverters,
-      );
-    } else {
-      this.addEntry(entries, key, obj, valueConverters);
+      return;
     }
+
+    if (Object.prototype.toString.call(obj) === '[object Date]') {
+      this.addEntry(entries, key, obj, valueConverters);
+      return;
+    }
+
+    this.markVisited(visited, obj, key);
+    this.processObject(
+      entries,
+      key,
+      obj as Record<string, unknown>,
+      visited,
+      keyFormatter,
+      valueConverters,
+    );
+  }
+
+  private tryConvertNonPlainObject(
+    entries: ParamsEntry[],
+    key: string,
+    obj: object,
+    valueConverters: IValueConverter[],
+  ): boolean {
+    // Non-plain objects (Date, Decimal, Uint8Array, ...) are offered to the
+    // converters before traversal, otherwise they would be walked as objects.
+    if (isPlainObjectOrArray(obj)) {
+      return false;
+    }
+
+    const converter = valueConverters.find((c) => c.canHandle(obj));
+    if (!converter) {
+      return false;
+    }
+
+    entries.push([key, converter.convert(obj)]);
+    return true;
+  }
+
+  private tryTransformComplexObject(
+    entries: ParamsEntry[],
+    key: string,
+    obj: object,
+    keyFormatter: IKeyFormattingStrategy,
+  ): boolean {
+    if (!keyFormatter.transformComplexObject) {
+      return false;
+    }
+
+    // Create a temporary collector to capture the transform result
+    const collector: ParamsEntry[] = [];
+    const appender = {
+      append(k: string, v: string) {
+        collector.push([k, v]);
+        return this;
+      },
+    };
+
+    const result = keyFormatter.transformComplexObject(
+      appender,
+      key,
+      obj as Record<string, unknown> | unknown[],
+    );
+
+    if (result === null) {
+      return false;
+    }
+
+    entries.push(...collector);
+    return true;
+  }
+
+  private markVisited(
+    visited: WeakSet<object>,
+    obj: object,
+    key: string,
+  ): void {
+    if (visited.has(obj)) {
+      throw new Error(`Circular reference detected at key: ${key}`);
+    }
+    visited.add(obj);
   }
 
   private addEntry(
@@ -334,13 +371,13 @@ export class ParamsProcessor {
   private processObject(
     entries: ParamsEntry[],
     key: string,
-    obj: Record<string, unknown> | null,
+    obj: Record<string, unknown>,
     visited: WeakSet<object>,
     keyFormatter: IKeyFormattingStrategy,
     valueConverters: IValueConverter[],
   ): void {
     for (const property in obj) {
-      if (!Object.hasOwn(obj as object, property)) {
+      if (!Object.hasOwn(obj, property)) {
         continue;
       }
 
