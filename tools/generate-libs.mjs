@@ -47,10 +47,10 @@ function createProjectJson(libName) {
       },
       "build": {
         "executor": "nx:run-commands",
+        "dependsOn": ["^build", "bundle"],
         "options": {
           "parallel": false,
           "commands": [
-            `nx run ${libName}:bundle`,
             `tsc -p libs/${libName}/tsconfig.lib.json`,
             `node tools/emit-package-json.mjs libs/${libName}`
           ]

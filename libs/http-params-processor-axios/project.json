@@ -20,10 +20,10 @@
     },
     "build": {
       "executor": "nx:run-commands",
+      "dependsOn": ["^build", "bundle"],
       "options": {
         "parallel": false,
         "commands": [
-          "nx run http-params-processor-axios:bundle",
           "tsc -p libs/http-params-processor-axios/tsconfig.lib.json",
           "node tools/emit-package-json.mjs libs/http-params-processor-axios"
         ]
